@@ -17,6 +17,7 @@
     "generate:nexus": "dotenv -e .env -- ts-node -r tsconfig-paths/register --transpile-only -P nexus.tsconfig.json src/pages/api/graphql",
     "generate:nexus:build": "ts-node -r tsconfig-paths/register --transpile-only -P nexus.tsconfig.json src/pages/api/graphql",
     "ts-node": "ts-node --compiler-options \"{\\\"module\\\":\\\"commonjs\\\"}\"",
+    "test": "ts-node -r tsconfig-paths/register --transpile-only -P nexus.tsconfig.json tests/index.ts",
     "migrate": "dotenv -e .env -- npx prisma migrate dev"
   },
   "dependencies": {

@@ -1,5 +1,7 @@
 # 화요뜨락 (ddrak)
 
+[![Test](https://github.com/Seungtaek-Hong/ddrakV3/actions/workflows/test.yml/badge.svg)](https://github.com/Seungtaek-Hong/ddrakV3/actions/workflows/test.yml)
+
 성균관대학교 화요뜨락 시간표/일정 등록 사이트입니다. 각 동아리가 정기 모임 시간과 이벤트를 등록하고, 전체 동아리 일정을 한눈에 확인할 수 있습니다.
 
 - 배포 주소: https://ddrak.vercel.app
@@ -95,6 +97,18 @@ NEXT_PUBLIC_API_PATHNAME=/api/graphql
 
 ```bash
 yarn dev
+```
+
+## ✅ 테스트
+
+`main`에 push하면 GitHub Actions가 임시 PostgreSQL을 띄워 권한, 일정 겹침, 동시 등록, 시간 변환을 테스트하고 빌드를 확인합니다. (`tests/`)
+
+로컬에서 실행하려면 비어 있는 로컬 PostgreSQL이 필요합니다. **테스트는 데이터를 모두 지우고 시작하므로** 로컬 주소가 아니면 실행되지 않습니다.
+
+```bash
+export TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/ddrak_test
+POSTGRES_PRISMA_URL=$TEST_DATABASE_URL POSTGRES_URL_NON_POOLING=$TEST_DATABASE_URL npx prisma db push
+yarn test
 ```
 
 ## 📦 빌드 & 실행

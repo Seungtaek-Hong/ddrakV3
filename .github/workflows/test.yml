@@ -1,0 +1,50 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # 테스트가 끝나면 사라지는 임시 DB. 실제 서비스 DB와는 연결되지 않는다.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ddrak_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ddrak_test
+      POSTGRES_PRISMA_URL: postgresql://postgres:postgres@localhost:5432/ddrak_test
+      POSTGRES_URL_NON_POOLING: postgresql://postgres:postgres@localhost:5432/ddrak_test
+      APP_SECRET: test-secret
+      NEXT_PUBLIC_API_PATHNAME: /api/graphql
+
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - name: 임시 DB에 테이블 생성
+        run: npx prisma db push
+      - name: 테스트
+        run: yarn test
+      - name: 빌드 확인
+        run: yarn build
