@@ -7,7 +7,7 @@ import React, { useState, useEffect } from 'react'
 import { useQuery, useMutation } from 'react-query'
 import { userQuery, updateEventMutation, deleteEventMutation } from '@client/shared/queries'
 import { useAccount, useClubs, useWindowSize } from '@client/hooks'
-import { isSameDateTime } from '@client/utils'
+import { getErrorMessage, isSameDateTime } from '@client/utils'
 
 import classNames from 'classnames/bind'
 import styles from './style/EventModal.module.css'
@@ -47,18 +47,20 @@ export default function EventModal({ event, onClose }: Props) {
     { label: '기타', value: undefined },
   ]
 
-  const { mutate: updateEvent } = useMutation(updateEventMutation, {
+  const { mutate: updateEvent, isLoading: isUpdating } = useMutation(updateEventMutation, {
     onSuccess: () => {
       queryClient.refetchQueries(['events'])
       onClose()
     },
+    onError: error => alert(getErrorMessage(error, '일정 수정에 실패했습니다. 다시 시도해주세요.')),
   })
 
-  const { mutate: deleteEvent } = useMutation(deleteEventMutation, {
+  const { mutate: deleteEvent, isLoading: isDeleting } = useMutation(deleteEventMutation, {
     onSuccess: () => {
       queryClient.refetchQueries(['events'])
       onClose()
     },
+    onError: error => alert(getErrorMessage(error, '일정 삭제에 실패했습니다. 다시 시도해주세요.')),
   })
 
   const editable = isLoggedIn && me?.isAdmin && !creator?.isSuper && (clubId === me?.club?.id || creator?.id === me?.id)
@@ -122,7 +124,7 @@ export default function EventModal({ event, onClose }: Props) {
         {editable ? (
           <div className={cx('head-wrapper', 'editable')}>
             <h1>이벤트 수정</h1>
-            <button className={cx('delete-button')} onClick={handleDelete}>
+            <button className={cx('delete-button')} onClick={handleDelete} disabled={isDeleting}>
               삭제
             </button>
           </div>
@@ -233,8 +235,8 @@ export default function EventModal({ event, onClose }: Props) {
       </div>
       {editable && (
         <div className={cx('footer')}>
-          <button className={cx('button', 'success')} disabled={!changed} onClick={handleSubmit}>
-            적용
+          <button className={cx('button', 'success')} disabled={!changed || isUpdating} onClick={handleSubmit}>
+            {isUpdating ? '저장 중...' : '적용'}
           </button>
           <button className={cx('button', 'cancel')} onClick={onClose}>
             취소
@@ -243,4 +245,4 @@ export default function EventModal({ event, onClose }: Props) {
       )}
     </div>
   )
-}
+}

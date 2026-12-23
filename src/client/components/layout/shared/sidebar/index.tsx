@@ -18,7 +18,7 @@ interface Props {
 
 export default function Sidebar({ showSidebar, setShowSidebar, isMobile }: Props) {
   const { me } = useAccount()
-  const { mutateMonthlyEvents, mutateNewEvents } = useCalendar()
+  const { isSubmitting, mutateMonthlyEvents, mutateNewEvents } = useCalendar()
   const { timeSlotsValid } = useEvent()
   const { mode, enableDefaultMode } = useGlobal()
   const viewMode = mode === 'clubCalendar' || mode === 'default'
@@ -44,10 +44,10 @@ export default function Sidebar({ showSidebar, setShowSidebar, isMobile }: Props
                 <button
                   className={cx('button', 'success')}
                   onClick={me?.isSuper ? mutateMonthlyEvents : mutateNewEvents}
-                  disabled={!timeSlotsValid}>
-                  적용
+                  disabled={!timeSlotsValid || isSubmitting}>
+                  {isSubmitting ? '저장 중...' : '적용'}
                 </button>
-                <button className={cx('button', 'cancel')} onClick={enableDefaultMode}>
+                <button className={cx('button', 'cancel')} onClick={enableDefaultMode} disabled={isSubmitting}>
                   취소
                 </button>
               </>

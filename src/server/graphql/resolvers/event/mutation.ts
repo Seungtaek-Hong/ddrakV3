@@ -8,6 +8,7 @@ import {
   forbidden,
   requireEventManager,
 } from '@server/graphql/permissions/guards'
+import { assertNoOtherClubOverlap, excludeDuplicates, withEventWriteLock } from './overlap'
 
 export const EventMutation = extendType({
   type: 'Mutation',
@@ -22,37 +23,39 @@ export const EventMutation = extendType({
         if (!canCreateEvent(requester, eventInput)) throw forbidden()
 
         try {
-          const event = await prisma.event.create({
-            data: {
-              title: eventInput.title,
-              start: eventInput.start,
-              end: eventInput.end,
-              startTime: eventInput.startTime,
-              endTime: eventInput.endTime,
-              startRecur: eventInput.startRecur,
-              endRecur: eventInput.endRecur,
-              daysOfWeek: eventInput.daysOfWeek,
-              groupId: eventInput.groupId,
-              allDay: eventInput.allDay,
-              isRental: eventInput.isRental,
-              color: eventInput.color,
-              desc: eventInput.desc,
+          return await withEventWriteLock(async tx => {
+            if (!requester.isSuper) await assertNoOtherClubOverlap(tx, [eventInput])
+            return await tx.event.create({
+              data: {
+                title: eventInput.title,
+                start: eventInput.start,
+                end: eventInput.end,
+                startTime: eventInput.startTime,
+                endTime: eventInput.endTime,
+                startRecur: eventInput.startRecur,
+                endRecur: eventInput.endRecur,
+                daysOfWeek: eventInput.daysOfWeek,
+                groupId: eventInput.groupId,
+                allDay: eventInput.allDay,
+                isRental: eventInput.isRental,
+                color: eventInput.color,
+                desc: eventInput.desc,
 
-              creator: {
-                connect: {
-                  id: ctx.userId,
+                creator: {
+                  connect: {
+                    id: ctx.userId,
+                  },
+                },
+                club: {
+                  connect: {
+                    id: eventInput.clubId,
+                  },
                 },
               },
-              club: {
-                connect: {
-                  id: eventInput.clubId,
-                },
-              },
-            },
+            })
           })
-          return event
         } catch (e) {
-          throw new ApolloError(e.message)
+          throw e instanceof ApolloError ? e : new ApolloError(e.message)
         }
       },
     })
@@ -67,29 +70,39 @@ export const EventMutation = extendType({
         if (!eventsInput.every(event => canCreateEvent(requester, event))) throw forbidden()
 
         try {
-          const createManyBatch = await prisma.event.createMany({
-            data: eventsInput.map(event => ({
-              title: event.title,
-              start: event.start,
-              end: event.end,
-              startTime: event.startTime,
-              endTime: event.endTime,
-              startRecur: event.startRecur,
-              endRecur: event.endRecur,
-              daysOfWeek: event.daysOfWeek,
-              groupId: event.groupId,
-              allDay: event.allDay,
-              isRental: event.isRental,
-              color: event.color,
-              desc: event.desc,
+          const data = eventsInput.map(event => ({
+            title: event.title,
+            start: event.start,
+            end: event.end,
+            startTime: event.startTime,
+            endTime: event.endTime,
+            startRecur: event.startRecur,
+            endRecur: event.endRecur,
+            daysOfWeek: event.daysOfWeek,
+            groupId: event.groupId,
+            allDay: event.allDay,
+            isRental: event.isRental,
+            color: event.color,
+            desc: event.desc,
 
-              clubId: event.clubId,
-              creatorId: ctx.userId,
-            })),
+            clubId: event.clubId,
+            creatorId: ctx.userId,
+          }))
+
+          /** 최고 관리자의 월간 시간표는 겹침 검사 대상이 아니다 */
+          if (requester.isSuper) {
+            const createManyBatch = await prisma.event.createMany({ data })
+            return createManyBatch.count
+          }
+
+          return await withEventWriteLock(async tx => {
+            const newEvents = await excludeDuplicates(tx, data)
+            await assertNoOtherClubOverlap(tx, newEvents)
+            const createManyBatch = await tx.event.createMany({ data: newEvents })
+            return createManyBatch.count
           })
-          return createManyBatch.count
         } catch (e) {
-          throw new ApolloError(e.message)
+          throw e instanceof ApolloError ? e : new ApolloError(e.message)
         }
       },
     })
@@ -111,30 +124,35 @@ export const EventMutation = extendType({
         const isRental = requester.isSuper ? eventInput.isRental : target.isRental
 
         try {
-          const event = await prisma.event.update({
-            where: {
-              id,
-            },
-            data: {
-              title: eventInput.title,
-              start: eventInput.start,
-              end: eventInput.end,
-              startTime: eventInput.startTime,
-              endTime: eventInput.endTime,
-              startRecur: eventInput.startRecur,
-              endRecur: eventInput.endRecur,
-              daysOfWeek: eventInput.daysOfWeek,
-              groupId: eventInput.groupId,
-              allDay: eventInput.allDay,
-              isRental,
-              color: eventInput.color,
-              desc: eventInput.desc,
-              clubId,
-            },
+          return await withEventWriteLock(async tx => {
+            /** 최고 관리자가 만든 월간 시간표는 겹침 검사 대상이 아니다 */
+            if (!target.creator.isSuper) {
+              await assertNoOtherClubOverlap(tx, [{ ...eventInput, id, clubId }])
+            }
+            return await tx.event.update({
+              where: {
+                id,
+              },
+              data: {
+                title: eventInput.title,
+                start: eventInput.start,
+                end: eventInput.end,
+                startTime: eventInput.startTime,
+                endTime: eventInput.endTime,
+                startRecur: eventInput.startRecur,
+                endRecur: eventInput.endRecur,
+                daysOfWeek: eventInput.daysOfWeek,
+                groupId: eventInput.groupId,
+                allDay: eventInput.allDay,
+                isRental,
+                color: eventInput.color,
+                desc: eventInput.desc,
+                clubId,
+              },
+            })
           })
-          return event
         } catch (e) {
-          throw new ApolloError(e.message)
+          throw e instanceof ApolloError ? e : new ApolloError(e.message)
         }
       },
     })
@@ -158,7 +176,7 @@ export const EventMutation = extendType({
           })
           return event
         } catch (e) {
-          throw new ApolloError(e.message)
+          throw e instanceof ApolloError ? e : new ApolloError(e.message)
         }
       },
     })
@@ -187,7 +205,7 @@ export const EventMutation = extendType({
           })
           return deleteManyBatch.count
         } catch (e) {
-          throw new ApolloError(e.message)
+          throw e instanceof ApolloError ? e : new ApolloError(e.message)
         }
       },
     })

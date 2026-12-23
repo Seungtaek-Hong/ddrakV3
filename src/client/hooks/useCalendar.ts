@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react'
 import { useRecoilValue } from 'recoil'
 import { calendarState } from '@client/recoil/calendarApi/atoms'
 import { useAccount, useClubs, useGlobal, useEvent } from '@client/hooks'
@@ -6,7 +7,7 @@ import { queryClient } from '@client/shared/react-query'
 import { useQuery, useMutation } from 'react-query'
 import { createEventsMutation, deleteEventsMutation, monthlyEventsQuery } from '@client/shared/queries'
 
-import { EventApiArg, feToBeArg, isSameDateTime, leftPadZero } from '@client/utils'
+import { EventApiArg, feToBeArg, getErrorMessage, isSameDateTime, leftPadZero } from '@client/utils'
 import { NexusGenObjects } from '@root/src/shared/generated/nexus-typegen'
 
 export function useCalendar() {
@@ -17,15 +18,34 @@ export function useCalendar() {
   const { data } = useClubs(isLoggedIn)
   const { clubs } = data ?? {}
 
+  /** ref는 리렌더링 전에 들어오는 연타까지 막고, state는 버튼 표시에 사용한다 */
+  const isSubmittingRef = useRef(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  function startSubmit() {
+    if (isSubmittingRef.current) return false
+    isSubmittingRef.current = true
+    setIsSubmitting(true)
+    return true
+  }
+
+  function finishSubmit() {
+    isSubmittingRef.current = false
+    setIsSubmitting(false)
+  }
+
   const { mutate: createEvents } = useMutation(createEventsMutation, {
     onSuccess: () => {
       me?.isSuper ? enableDefaultMode() : enableClubCalendarMode()
       setTimeSlots([])
       queryClient.refetchQueries(['events'])
     },
-    onError: () => {
-      alert('Monthly Event creation failed')
+    onError: error => {
+      alert(getErrorMessage(error, '일정 등록에 실패했습니다. 다시 시도해주세요.'))
+      /** 그 사이 다른 동아리가 등록한 일정을 화면에 반영 */
+      queryClient.refetchQueries(['events'])
     },
+    onSettled: finishSubmit,
   })
 
   const { data: monthlyEventsData } = useQuery(
@@ -190,11 +210,13 @@ export function useCalendar() {
     )
     const eventsInput = events.reduce((acc, cur) => [...acc, ...cur], [])
 
+    if (!startSubmit()) return
     try {
       await deleteEventsMutation({ ids: oldMonthlyEventIds })
       createEvents({ eventsInput })
     } catch (e) {
-      alert('Monthly Event creation failed')
+      finishSubmit()
+      alert(getErrorMessage(e, '월간 시간표 저장에 실패했습니다. 다시 시도해주세요.'))
     }
   }
 
@@ -247,10 +269,11 @@ export function useCalendar() {
       })
       .filter(event => !!event)
 
-    eventsInput?.length > 0 && createEvents({ eventsInput })
+    if (eventsInput?.length > 0 && startSubmit()) createEvents({ eventsInput })
   }
 
   return {
+    isSubmitting,
     setTimeSlots,
     setDraggableDuration,
     handlePrevWeek,
@@ -265,4 +288,4 @@ export function useCalendar() {
     renderNewEvents,
     mutateNewEvents,
   }
-}
+}
