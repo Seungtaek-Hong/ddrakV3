@@ -21,6 +21,7 @@ export function at(hour: number) {
 }
 
 export async function seed() {
+  await prisma.loginAttempt.deleteMany()
   await prisma.event.deleteMany()
   await prisma.user.deleteMany()
   await prisma.club.deleteMany()
@@ -55,8 +56,13 @@ export async function seed() {
 }
 
 /** 실제 서버와 같은 경로(토큰 해석 -> 권한 검사 -> resolver)로 요청을 실행한다 */
-export async function request(userId: number | null, source: string, variables?: Record<string, unknown>) {
-  const headers = userId ? { authorization: `Bearer ${generateToken({ userId })}` } : {}
+export async function request(
+  userId: number | null,
+  source: string,
+  variables?: Record<string, unknown>,
+  extraHeaders?: Record<string, string>,
+) {
+  const headers = { ...extraHeaders, ...(userId ? { authorization: `Bearer ${generateToken({ userId })}` } : {}) }
   const contextValue = createContext({ req: { headers } } as any)
   const result = await graphql({ schema: schema as any, source, variableValues: variables, contextValue })
   return { data: result.data as any, error: result.errors?.[0] }

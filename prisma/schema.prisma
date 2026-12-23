@@ -52,3 +52,10 @@ model Event {
   @@index([clubId])
   @@index([creatorId])
 }
+
+/// 로그인 실패 횟수 (접속한 곳과 계정의 조합별)
+model LoginAttempt {
+  key           String   @id
+  count         Int
+  lastAttemptAt DateTime
+}

@@ -4,6 +4,7 @@ import { after } from 'node:test'
 import { prisma } from './helpers'
 
 import './permissions'
+import './login'
 import './overlap'
 import './time'
 

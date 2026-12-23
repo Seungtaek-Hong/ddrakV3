@@ -15,6 +15,16 @@ import { ApolloError } from 'apollo-server-micro'
 import { compare, hash } from 'bcryptjs'
 import { generateToken } from '@server/apollo/utils'
 import prisma from '@server/prisma'
+import {
+  getLoginKey,
+  LOGIN_BLOCK_MINUTES,
+  MAX_LOGIN_ATTEMPTS,
+  reserveLoginAttempt,
+  resetLoginAttempts,
+} from './loginLimit'
+
+const INVALID_CREDENTIALS_MESSAGE = '사용자 이름 또는 비밀번호가 올바르지 않습니다.'
+const LOGIN_BLOCKED_MESSAGE = `로그인을 ${MAX_LOGIN_ATTEMPTS}번 실패해 ${LOGIN_BLOCK_MINUTES}분 동안 로그인할 수 없습니다.`
 
 export const AuthenticationMutation = extendType({
   type: 'Mutation',
@@ -73,18 +83,34 @@ export const AuthenticationMutation = extendType({
           },
         })
         if (!user) {
-          throw new ApolloError('User not found', null, {
-            extraCode: 'USER_NOT_FOUND',
+          throw new ApolloError(INVALID_CREDENTIALS_MESSAGE, null, {
+            extraCode: 'INVALID_CREDENTIALS',
+          })
+        }
+
+        const loginKey = getLoginKey(ctx, user.id)
+        const attempts = await reserveLoginAttempt(loginKey)
+        if (attempts === null) {
+          throw new ApolloError(LOGIN_BLOCKED_MESSAGE, null, {
+            extraCode: 'TOO_MANY_ATTEMPTS',
           })
         }
 
         /** compare password */
         const isPasswordValid = await compare(password, user.password)
         if (!isPasswordValid) {
-          throw new ApolloError('Invalid password', null, {
-            extraCode: 'INVALID_PASSWORD',
+          const remaining = MAX_LOGIN_ATTEMPTS - attempts
+          const warning =
+            remaining <= 0
+              ? `\n${LOGIN_BLOCKED_MESSAGE}`
+              : remaining <= 3
+              ? `\n${remaining}번 더 틀리면 ${LOGIN_BLOCK_MINUTES}분 동안 로그인할 수 없습니다.`
+              : ''
+          throw new ApolloError(INVALID_CREDENTIALS_MESSAGE + warning, null, {
+            extraCode: 'INVALID_CREDENTIALS',
           })
         }
+        await resetLoginAttempts(loginKey)
 
         /** generate token and return */
         const token = generateToken({ userId: user.id })

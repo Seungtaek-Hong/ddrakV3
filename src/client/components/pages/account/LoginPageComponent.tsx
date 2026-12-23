@@ -7,6 +7,7 @@ import React, { useState } from 'react'
 import { useAccount, useGlobal } from '@client/hooks'
 import { InputChangeParams } from '@shared/types'
 import { loginMutation } from '@client/shared/queries'
+import { getErrorMessage } from '@client/utils'
 import { PATHNAME } from '@root/src/client/consts'
 
 import classNames from 'classnames/bind'
@@ -37,8 +38,8 @@ export default function LoginPageComponent() {
       login(token)
       enableClubCalendarMode()
     },
-    onError: (_error, _variables, _context) => {
-      alert('Login failed. Please try again.')
+    onError: (error, _variables, _context) => {
+      alert(getErrorMessage(error, '로그인에 실패했습니다. 잠시 후 다시 시도해주세요.'))
     },
   })
 
