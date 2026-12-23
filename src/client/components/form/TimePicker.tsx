@@ -2,6 +2,7 @@ import { AiOutlineClockCircle } from 'react-icons/ai'
 
 import { useState, useEffect } from 'react'
 import { useOutsideClickHandler } from '@client/hooks'
+import { to12Hour, to24Hour } from '@client/utils'
 
 import classNames from 'classnames/bind'
 import styles from './style/TimePicker.module.css'
@@ -27,7 +28,7 @@ export default function TimePicker({ value, setValue, hourInterval, minuteInterv
     const [hour, minute] = value?.split(':') ?? ['00', '00']
     const hour24 = parseInt(hour)
     const meridiem = hour24 >= 12 ? 'PM' : 'AM'
-    const hour12 = hour24 > 12 ? hour24 - 12 : hour24
+    const hour12 = to12Hour(hour24)
 
     setHour(hour12.toLocaleString('ko-kr', { minimumIntegerDigits: 2, useGrouping: false }))
     setMinute(minute)
@@ -35,17 +36,16 @@ export default function TimePicker({ value, setValue, hourInterval, minuteInterv
   }, [value])
 
   function handleHourChange(hour: string) {
-    const hour24 = parseInt(hour) + (meridiem === 'PM' ? 12 : 0)
-    setValue(`${hour24}:${minute}`)
+    if (isNaN(parseInt(hour))) return
+    setValue(`${to24Hour(parseInt(hour), meridiem)}:${minute}`)
   }
 
   function handleMinuteChange(minute: string) {
-    setValue(`${hour}:${minute}`)
+    setValue(`${to24Hour(parseInt(hour), meridiem)}:${minute}`)
   }
 
   function handleMeridiemChange(meridiem: 'AM' | 'PM') {
-    const hour24 = parseInt(hour) + (meridiem === 'PM' ? 12 : 0)
-    setValue(`${hour24}:${minute}`)
+    setValue(`${to24Hour(parseInt(hour), meridiem)}:${minute}`)
   }
 
   return (

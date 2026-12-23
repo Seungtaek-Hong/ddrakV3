@@ -11,6 +11,7 @@ import {
 import { meQuery } from '@client/shared/queries'
 import { useQuery } from 'react-query'
 import { graphQLClient } from '@client/utils'
+import { queryClient } from '@client/shared/react-query'
 import { USER_TYPE, PATHNAME } from '../consts'
 
 interface UseAccountParams {
@@ -45,7 +46,7 @@ export function useAccount({
     }
   }, [account.isLoggedIn])
 
-  const { data, isLoading, refetch } = useQuery('me', meQuery, {
+  const { data, isLoading, refetch } = useQuery(['me', getAuthTokenFromLocalStorage()], meQuery, {
     onError: ({ response }) => {
       logout()
     },
@@ -56,11 +57,14 @@ export function useAccount({
     refetchOnWindowFocus,
   })
 
+  /** 로그아웃 직후 화면에 남아 있는 이전 계정 정보를 사용하지 않는다 */
+  const me = account.isLoggedIn ? data?.me : undefined
+
   const userType = !account.isLoggedIn
     ? USER_TYPE.GUEST
-    : data?.me?.isSuper
+    : me?.isSuper
     ? USER_TYPE.SUPER
-    : data?.me?.isAdmin
+    : me?.isAdmin
     ? USER_TYPE.CLUB_ADMIN
     : USER_TYPE.CLUB_MEMBER
 
@@ -81,6 +85,7 @@ export function useAccount({
   function logout() {
     removeAuthTokenFromLocalStorage()
     syncHeaders()
+    queryClient.clear()
     setAccount({
       isLoggedIn: getIsLoggedInFromLocalStorage(),
     })
@@ -88,7 +93,7 @@ export function useAccount({
 
   return {
     isLoggedIn: account.isLoggedIn,
-    me: data?.me,
+    me,
     isMeLoading: isLoading,
     userType,
     refetchMe: refetch,

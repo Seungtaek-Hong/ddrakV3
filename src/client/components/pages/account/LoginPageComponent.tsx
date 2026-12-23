@@ -43,11 +43,10 @@ export default function LoginPageComponent() {
   })
 
   function getRedirectUrl(): string {
-    if (router.query && router.query.redirect) {
-      return router.query.redirect as string
-    } else {
-      return PATHNAME.HOME
-    }
+    const redirect = router.query?.redirect
+    /** 외부 사이트로 보내는 주소는 무시하고 사이트 내부 경로만 허용 */
+    const isInternalPath = typeof redirect === 'string' && /^\/(?![\/\\])/.test(redirect)
+    return isInternalPath ? redirect : PATHNAME.HOME
   }
 
   function handleInputChange({ name, value }: InputChangeParams) {
@@ -145,4 +144,4 @@ export default function LoginPageComponent() {
       </div>
     </Row>
   )
-}
+}

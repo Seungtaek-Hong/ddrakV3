@@ -3,6 +3,7 @@ import { TbCalendarTime } from 'react-icons/tb'
 
 import { useState, useEffect } from 'react'
 import { useOutsideClickHandler } from '@client/hooks'
+import { to12Hour, to24Hour } from '@client/utils'
 
 import classNames from 'classnames/bind'
 import styles from './style/TimePicker.module.css'
@@ -43,7 +44,7 @@ export default function DateTimePicker({
   }
 
   function handleHourChange(hour: number) {
-    const hour24 = hour + (meridiem === 'PM' ? 12 : 0)
+    const hour24 = use24Hour ? hour % 24 : to24Hour(hour, meridiem)
     setValue(new Date(new Date(value).setHours(hour24)))
   }
 
@@ -52,7 +53,7 @@ export default function DateTimePicker({
   }
 
   function handleMeridiemChange(newMeridiem: 'AM' | 'PM') {
-    const hour24 = value.getHours() + (newMeridiem === 'PM' ? 12 : -12)
+    const hour24 = to24Hour(to12Hour(value.getHours()), newMeridiem)
     setMeridiem(newMeridiem)
     setValue(new Date(new Date(value).setHours(hour24)))
   }
@@ -87,7 +88,7 @@ export default function DateTimePicker({
               <div
                 key={hour}
                 className={cx('dropdown-item', {
-                  selected: hour === (value?.getHours() > 12 ? value?.getHours() - 12 : value?.getHours()),
+                  selected: hour === (use24Hour ? value?.getHours() || 24 : to12Hour(value?.getHours())),
                 })}
                 onClick={() => handleHourChange(hour)}>
                 {hourString}

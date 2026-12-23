@@ -4,7 +4,7 @@ import { calendarState } from '@client/recoil/calendarApi/atoms'
 import { useAccount, useClubs, useGlobal, useEvent } from '@client/hooks'
 
 import { queryClient } from '@client/shared/react-query'
-import { useQuery, useMutation } from 'react-query'
+import { useMutation } from 'react-query'
 import { createEventsMutation, deleteEventsMutation, monthlyEventsQuery } from '@client/shared/queries'
 
 import { EventApiArg, feToBeArg, getErrorMessage, isSameDateTime, leftPadZero } from '@client/utils'
@@ -14,7 +14,7 @@ export function useCalendar() {
   const { prev, next, today, goToDate, addEvent, getEvents, clearCalendar } = useRecoilValue(calendarState)
   const { me, isLoggedIn } = useAccount()
   const { timeSlots, setDraggableDuration, setTimeSlots } = useEvent()
-  const { date, mode, setDate, enableDefaultMode, enableClubCalendarMode } = useGlobal()
+  const { date, mode, setDate, enableClubCalendarMode } = useGlobal()
   const { data } = useClubs(isLoggedIn)
   const { clubs } = data ?? {}
 
@@ -34,12 +34,19 @@ export function useCalendar() {
     setIsSubmitting(false)
   }
 
+  /** 시간표 설정을 끝내고(저장 또는 취소) 기본 화면인 동아리 시간표로 돌아간다 */
+  function exitSetting() {
+    enableClubCalendarMode()
+    setTimeSlots([])
+  }
+
+  function finishSetting() {
+    exitSetting()
+    queryClient.refetchQueries(['events'])
+  }
+
   const { mutate: createEvents } = useMutation(createEventsMutation, {
-    onSuccess: () => {
-      me?.isSuper ? enableDefaultMode() : enableClubCalendarMode()
-      setTimeSlots([])
-      queryClient.refetchQueries(['events'])
-    },
+    onSuccess: finishSetting,
     onError: error => {
       alert(getErrorMessage(error, '일정 등록에 실패했습니다. 다시 시도해주세요.'))
       /** 그 사이 다른 동아리가 등록한 일정을 화면에 반영 */
@@ -47,19 +54,6 @@ export function useCalendar() {
     },
     onSettled: finishSubmit,
   })
-
-  const { data: monthlyEventsData } = useQuery(
-    [
-      'monthlyEvents',
-      {
-        target: date,
-      },
-    ],
-    monthlyEventsQuery,
-    {
-      enabled: mode === 'setCalendar' && me?.isSuper,
-    },
-  )
 
   /** handle Calendar */
   function handlePrevWeek() {
@@ -196,27 +190,35 @@ export function useCalendar() {
   }
 
   async function mutateMonthlyEvents() {
-    /** if there are remained old monthly data, remove them */
-    const oldMonthlyEventIds = monthlyEventsData?.monthlyEvents.map(event => event.id)
     const renderedEvents = getEvents()
     const clubNames = new Set(renderedEvents.map(event => event.title))
     const groupIds = new Set(renderedEvents.map(event => event.groupId))
 
     /** extract unique groupid and clubnames; there are duplication at render */
-    const events = Array.from(groupIds).map(groupId =>
-      Array.from(clubNames).map(clubName =>
-        feToBeArg(renderedEvents.filter(event => event.groupId === groupId).find(event => event.title === clubName)),
-      ),
-    )
-    const eventsInput = events.reduce((acc, cur) => [...acc, ...cur], [])
+    const eventsInput = Array.from(groupIds)
+      .flatMap(groupId =>
+        Array.from(clubNames).map(clubName =>
+          renderedEvents.find(event => event.groupId === groupId && event.title === clubName),
+        ),
+      )
+      /** 해당 시간대에 배정되지 않은 동아리는 제외 */
+      .filter(event => !!event)
+      .map(feToBeArg)
 
-    if (!startSubmit()) return
+    if (eventsInput.length === 0 || !startSubmit()) return
     try {
-      await deleteEventsMutation({ ids: oldMonthlyEventIds })
-      createEvents({ eventsInput })
+      /** 저장 직전에 최신 목록을 가져와야 이전 시간표를 빠짐없이 지울 수 있다 */
+      const { monthlyEvents } = await queryClient.fetchQuery(['monthlyEvents', { target: date }], monthlyEventsQuery, {
+        staleTime: 0,
+      })
+      /** 새 시간표를 먼저 저장해서 중간에 실패해도 기존 시간표가 사라지지 않게 한다 */
+      await createEventsMutation({ eventsInput })
+      await deleteEventsMutation({ ids: monthlyEvents.map(event => event.id) })
+      finishSetting()
     } catch (e) {
+      alert(getErrorMessage(e, '월간 시간표 저장에 실패했습니다. 새로고침 후 시간표를 확인해주세요.'))
+    } finally {
       finishSubmit()
-      alert(getErrorMessage(e, '월간 시간표 저장에 실패했습니다. 다시 시도해주세요.'))
     }
   }
 
@@ -274,6 +276,7 @@ export function useCalendar() {
 
   return {
     isSubmitting,
+    exitSetting,
     setTimeSlots,
     setDraggableDuration,
     handlePrevWeek,

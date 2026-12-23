@@ -50,15 +50,12 @@ export default function Calendar({ setShowSidebar, isInForm = false, value, setV
   }
 
   function handleMonthForward() {
-    const newDate = new Date(date)
-    newDate.setMonth(month + 1)
-    setDate(newDate)
+    /** 31일에 setMonth를 쓰면 날짜가 넘쳐 한 달을 건너뛰므로 항상 1일로 이동한다 */
+    setDate(new Date(year, month + 1, 1))
   }
 
   function handleMonthBackward() {
-    const newDate = new Date(date)
-    newDate.setMonth(month - 1)
-    setDate(newDate)
+    setDate(new Date(year, month - 1, 1))
   }
 
   function handleChangeDate(date: Date) {

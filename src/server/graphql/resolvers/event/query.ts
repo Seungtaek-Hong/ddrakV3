@@ -170,16 +170,19 @@ export const EventQuery = extendType({
         target: arg({ type: 'DateTime' }),
       },
       resolve: async (_parent, { target }, _ctx) => {
-        const from = new Date(target.getFullYear(), target.getMonth(), 1)
-        const to = new Date(target.getFullYear(), target.getMonth() + 1, 0)
+        /** 서버 시간대는 UTC이므로 한국 시간 기준으로 해당 월의 범위를 계산한다 */
+        const KST_OFFSET = 9 * 60 * 60 * 1000
+        const kstTarget = new Date(target.getTime() + KST_OFFSET)
+        const year = kstTarget.getUTCFullYear()
+        const month = kstTarget.getUTCMonth()
+        const from = new Date(Date.UTC(year, month, 1) - KST_OFFSET)
+        const to = new Date(Date.UTC(year, month + 1, 1) - KST_OFFSET)
 
         return await prisma.event.findMany({
           where: {
             start: {
               gte: from,
-            },
-            end: {
-              lte: to,
+              lt: to,
             },
             creator: {
               isSuper: true,
@@ -189,4 +192,4 @@ export const EventQuery = extendType({
       },
     })
   },
-})
+})

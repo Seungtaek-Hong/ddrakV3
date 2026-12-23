@@ -16,10 +16,6 @@ export default function Document() {
           as="style"
           href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.5/dist/web/static/pretendard-dynamic-subset.css"
         />
-        <link
-          rel="stylesheet"
-          href="https://cdnjs.cloudflare.com/ajax/libs/react-datepicker/2.14.1/react-datepicker.min.css"
-        />
         <link rel="manifest" href="/manifest.json" />
         <link rel="apple-touch-icon" href="icons/icon-192x192.png"></link>
         <link
@@ -75,8 +71,6 @@ export default function Document() {
         <meta name="msapplication-TileColor" content="#F76E11"></meta>
         <meta name="theme-color" content="#F76E11"></meta>
         <meta charSet="UTF-8" />
-        <script type="text/javascript" src="https://code.jquery.com/jquery-1.12.4.min.js" />
-        <script type="text/javascript" src="https://cdn.iamport.kr/js/iamport.payment-1.2.0.js" />
         <link rel="shortcut icon" href="/favicon.ico" />
       </Head>
       <body className={`theme-${colorTheme}`}>
