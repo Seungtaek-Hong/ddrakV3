@@ -95,8 +95,7 @@ a {
   line-height: 0;
 }
 
-textarea,
-input:matches([type='email'], [type='number'], [type='password'], [type='search'], [type='tel'], [type='text'], [type='url']) {
+textarea {
   appearance: none;
   -webkit-appearance: none;
 }

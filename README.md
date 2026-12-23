@@ -72,7 +72,7 @@
 
 ## 🛠 기술 스택
 
-- **Frontend**: Next.js 12, React 18, Recoil, React Query, FullCalendar
+- **Frontend**: Next.js 16, React 18, Recoil, React Query, FullCalendar
 - **Backend**: Next.js API Routes, Apollo Server (apollo-server-micro), GraphQL, Nexus
 - **Database**: PostgreSQL (Neon), Prisma ORM
 - **Deploy**: Vercel

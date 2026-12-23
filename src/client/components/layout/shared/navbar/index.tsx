@@ -45,8 +45,8 @@ export default function Navbar({ isMobile, setShowSidebar }: Props) {
               로그아웃
             </button>
           ) : (
-            <Link href={PATHNAME.LOGIN}>
-              <div className={cx('account-button')}>로그인</div>
+            <Link href={PATHNAME.LOGIN} className={cx('account-button')}>
+              로그인
             </Link>
           )}
         </div>
