@@ -42,6 +42,8 @@ async function getApolloServerHandler() {
   const apolloServer = new ApolloServer({
     schema: applyMiddleware(schema, permissions),
     context: createContext,
+    /** 메모리가 계속 늘어나지 않도록 캐시 크기를 제한 */
+    cache: 'bounded',
   })
 
   if (!apolloServerHandler) {
