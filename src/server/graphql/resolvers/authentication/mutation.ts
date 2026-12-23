@@ -28,67 +28,32 @@ export const AuthenticationMutation = extendType({
         isAdmin: booleanArg(),
       },
       resolve: async (_, { name, password, clubId, isAdmin }, ctx) => {
-        try {
-          const hashedPassword = await hash(password, 10)
+        /** 이미 있는 계정은 절대 덮어쓰지 않는다. 비밀번호 재설정은 updateUser(계정 관리)를 사용 */
+        const existingUser = await prisma.user.findUnique({
+          where: { name },
+          select: { id: true },
+        })
+        if (existingUser) throw new ApolloError('Duplicate name')
 
-          /** search user by name */
-          const existingUser = await prisma.user.findUnique({
-            where: {
+        try {
+          const user = await prisma.user.create({
+            data: {
               name,
+              password: await hash(password, 10),
+              isAdmin: isAdmin ?? false,
+              club: clubId ? { connect: { id: clubId } } : undefined,
             },
           })
 
-          if (!existingUser) {
-            const data = {
-              name,
-              password: hashedPassword,
-              club: undefined,
-              isAdmin,
-            }
-
-            try {
-              if (clubId) {
-                data.club = {
-                  connect: {
-                    id: clubId,
-                  },
-                }
-              }
-              const user = await prisma.user.create({
-                data,
-              })
-
-              const token = generateToken({ userId: user.id })
-
-              return {
-                token,
-                user,
-              }
-            } catch (e) {
-              console.log(e)
-            }
-          } else {
-            const user = await prisma.user.update({
-              where: {
-                name,
-              },
-              data: {
-                name,
-                password: hashedPassword,
-              },
-            })
-
-            const token = generateToken({ userId: user.id })
-
-            return {
-              token,
-              user,
-            }
+          return {
+            token: generateToken({ userId: user.id }),
+            user,
           }
         } catch (e: any) {
           if (e.code === 'P2002') {
             throw new ApolloError('Duplicate name')
           }
+          console.error(e)
           throw new ApolloError('Signup failed')
         }
       },
@@ -130,7 +95,7 @@ export const AuthenticationMutation = extendType({
       },
     })
 
-        t.field('updateUser', {
+    t.field('updateUser', {
       type: 'User',
       args: {
         id: nonNull(intArg()),
@@ -175,6 +140,13 @@ export const AuthenticationMutation = extendType({
         newPassword: nonNull(stringArg()),
       },
       resolve: async (_, { id, password, newPassword }, ctx) => {
+        /** 본인 비밀번호만 변경 가능 */
+        if (ctx.userId !== id) {
+          throw new ApolloError('권한이 없습니다', null, {
+            extraCode: 'FORBIDDEN',
+          })
+        }
+
         let user = null
         try {
           user = await prisma.user.findUnique({

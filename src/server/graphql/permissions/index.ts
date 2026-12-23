@@ -1,5 +1,5 @@
 import { ApolloError } from 'apollo-server-micro'
-import { shield } from 'graphql-shield'
+import { allow, shield } from 'graphql-shield'
 import rules from './rules'
 
 // https://www.graphql-shield.com/docs
@@ -10,6 +10,15 @@ export const permissions = shield(
   {
     Query: {
       me: rules.isAuthenticatedUser,
+    },
+    /** 아래에 명시하지 않은 mutation은 전부 로그인이 필요하다 (기본 차단) */
+    Mutation: {
+      '*': rules.isAuthenticatedUser,
+      login: allow,
+      signup: rules.isSuperUser,
+      createClub: rules.isSuperUser,
+      updateClub: rules.isSuperUser,
+      deleteClub: rules.isSuperUser,
     },
   },
   {
